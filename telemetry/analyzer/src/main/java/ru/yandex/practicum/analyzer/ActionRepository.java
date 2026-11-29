@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
-interface ActionRepository extends JpaRepository<Action, Long> {
+public interface ActionRepository extends JpaRepository<Action, Long> {
     interface Entry {
         String getSensorId();
         String getType();

@@ -6,7 +6,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
-interface ScenarioRepository extends JpaRepository<Scenario, Long> {
+public interface ScenarioRepository extends JpaRepository<Scenario, Long> {
     List<Scenario> findByHubIdOrderById(String hubId);
     Optional<Scenario> findByHubIdAndName(String hubId, String name);
 

@@ -7,17 +7,25 @@ import jakarta.persistence.Column;
 
 @Entity
 @Table(name = "snapshot_offsets")
-class SnapshotOffset {
+public class SnapshotOffset {
     @Id
     @Column(name = "stream_key")
-    String id;
-    long processedOffset;
+    private String id;
+    private long processedOffset;
 
     protected SnapshotOffset() {
     }
 
-    SnapshotOffset(String id, long processedOffset) {
+    public SnapshotOffset(String id, long processedOffset) {
         this.id = id;
         this.processedOffset = processedOffset;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public long getProcessedOffset() {
+        return processedOffset;
     }
 }

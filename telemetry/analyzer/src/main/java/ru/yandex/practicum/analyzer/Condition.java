@@ -12,22 +12,38 @@ import ru.yandex.practicum.kafka.telemetry.event.ConditionOperationAvro;
 
 @Entity
 @Table(name = "conditions")
-class Condition {
+public class Condition {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    Long id;
+    private Long id;
     @Enumerated(EnumType.STRING)
-    ConditionTypeAvro type;
+    private ConditionTypeAvro type;
     @Enumerated(EnumType.STRING)
-    ConditionOperationAvro operation;
-    Integer value;
+    private ConditionOperationAvro operation;
+    private Integer value;
 
     protected Condition() {
     }
 
-    Condition(ConditionTypeAvro type, ConditionOperationAvro operation, Integer value) {
+    public Condition(ConditionTypeAvro type, ConditionOperationAvro operation, Integer value) {
         this.type = type;
         this.operation = operation;
         this.value = value;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public ConditionTypeAvro getType() {
+        return type;
+    }
+
+    public ConditionOperationAvro getOperation() {
+        return operation;
+    }
+
+    public Integer getValue() {
+        return value;
     }
 }

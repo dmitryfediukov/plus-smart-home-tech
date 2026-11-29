@@ -33,6 +33,10 @@ import java.util.concurrent.CompletableFuture;
 
 @Service
 public class EventPublisher {
+    private static final long MIN_TIMESTAMP_SECONDS = -62_135_596_800L;
+    private static final long MAX_TIMESTAMP_SECONDS = 253_402_300_799L;
+    private static final int MAX_TIMESTAMP_NANOS = 999_999_999;
+
     private final KafkaTemplate<String, SpecificRecord> kafka;
     private final String sensorTopic;
     private final String hubTopic;
@@ -132,7 +136,8 @@ public class EventPublisher {
     private static Instant toInstant(Timestamp timestamp) {
         long seconds = timestamp.getSeconds();
         int nanos = timestamp.getNanos();
-        if (seconds < -62_135_596_800L || seconds > 253_402_300_799L || nanos < 0 || nanos > 999_999_999) {
+        if (seconds < MIN_TIMESTAMP_SECONDS || seconds > MAX_TIMESTAMP_SECONDS
+                || nanos < 0 || nanos > MAX_TIMESTAMP_NANOS) {
             throw new IllegalArgumentException("Timestamp is outside the Protobuf range");
         }
         return Instant.ofEpochSecond(seconds, nanos);

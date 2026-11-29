@@ -9,19 +9,31 @@ import ru.yandex.practicum.kafka.telemetry.event.DeviceTypeAvro;
 
 @Entity
 @Table(name = "sensors")
-class Sensor {
+public class Sensor {
     @Id
-    String id;
-    String hubId;
+    private String id;
+    private String hubId;
     @Enumerated(EnumType.STRING)
-    DeviceTypeAvro type;
+    private DeviceTypeAvro type;
 
     protected Sensor() {
     }
 
-    Sensor(String id, String hubId, DeviceTypeAvro type) {
+    public Sensor(String id, String hubId, DeviceTypeAvro type) {
         this.id = id;
         this.hubId = hubId;
         this.type = type;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getHubId() {
+        return hubId;
+    }
+
+    public DeviceTypeAvro getType() {
+        return type;
     }
 }

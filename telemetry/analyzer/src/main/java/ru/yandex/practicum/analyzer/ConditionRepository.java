@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
-interface ConditionRepository extends JpaRepository<Condition, Long> {
+public interface ConditionRepository extends JpaRepository<Condition, Long> {
     interface Entry {
         String getSensorId();
         String getType();

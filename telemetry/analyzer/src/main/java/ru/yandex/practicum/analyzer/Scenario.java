@@ -8,18 +8,30 @@ import jakarta.persistence.GenerationType;
 
 @Entity
 @Table(name = "scenarios")
-class Scenario {
+public class Scenario {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    Long id;
-    String hubId;
-    String name;
+    private Long id;
+    private String hubId;
+    private String name;
 
     protected Scenario() {
     }
 
-    Scenario(String hubId, String name) {
+    public Scenario(String hubId, String name) {
         this.hubId = hubId;
         this.name = name;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getHubId() {
+        return hubId;
+    }
+
+    public String getName() {
+        return name;
     }
 }

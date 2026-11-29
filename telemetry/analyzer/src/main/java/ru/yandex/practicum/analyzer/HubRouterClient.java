@@ -12,7 +12,7 @@ import ru.yandex.practicum.grpc.telemetry.event.DeviceActionRequest;
 import ru.yandex.practicum.grpc.telemetry.hubrouter.HubRouterControllerGrpc.HubRouterControllerBlockingStub;
 
 @Component
-class HubRouterClient {
+public class HubRouterClient {
     @GrpcClient("hub-router")
     private HubRouterControllerBlockingStub stub;
 

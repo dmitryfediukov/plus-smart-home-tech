@@ -24,7 +24,7 @@ public class SnapshotAggregator {
         this.snapshotsTopic = snapshotsTopic;
     }
 
-    @KafkaListener(topics = "${aggregator.kafka.sensors-topic}", concurrency = "1")
+    @KafkaListener(topics = "${aggregator.kafka.sensors-topic}")
     public void aggregate(SensorEventAvro event) {
         String hubId = event.getHubId();
         String sensorId = event.getId();

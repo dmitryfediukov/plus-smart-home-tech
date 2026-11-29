@@ -14,7 +14,7 @@ import ru.yandex.practicum.kafka.telemetry.event.ScenarioAddedEventAvro;
 import ru.yandex.practicum.kafka.telemetry.event.ScenarioRemovedEventAvro;
 
 @Component
-class HubEventProcessor {
+public class HubEventProcessor {
     private static final Logger log = LoggerFactory.getLogger(HubEventProcessor.class);
     private final HubRepository hubs;
     private final SensorRepository sensors;
@@ -22,7 +22,7 @@ class HubEventProcessor {
     private final ConditionRepository conditions;
     private final ActionRepository actions;
 
-    HubEventProcessor(HubRepository hubs, SensorRepository sensors, ScenarioRepository scenarios,
+    public HubEventProcessor(HubRepository hubs, SensorRepository sensors, ScenarioRepository scenarios,
                       ConditionRepository conditions, ActionRepository actions) {
         this.hubs = hubs;
         this.sensors = sensors;
@@ -41,14 +41,14 @@ class HubEventProcessor {
             case DeviceRemovedEventAvro removed -> removeSensor(hubId, removed.getId());
             case ScenarioAddedEventAvro added -> saveScenario(hubId, added);
             case ScenarioRemovedEventAvro removed ->
-                    scenarios.findByHubIdAndName(hubId, removed.getName()).ifPresent(scenario -> deleteScenario(scenario.id));
+                    scenarios.findByHubIdAndName(hubId, removed.getName()).ifPresent(scenario -> deleteScenario(scenario.getId()));
             default -> throw new IllegalArgumentException("Unsupported hub event payload");
         }
     }
 
     private void addSensor(String hubId, DeviceAddedEventAvro event) {
         sensors.findById(event.getId()).ifPresentOrElse(sensor -> {
-            if (!sensor.hubId.equals(hubId)) {
+            if (!sensor.getHubId().equals(hubId)) {
                 log.warn("Sensor {} already belongs to another hub", event.getId());
             }
         }, () -> {
@@ -76,8 +76,8 @@ class HubEventProcessor {
 
         var scenario = scenarios.findByHubIdAndName(hubId, event.getName())
                 .orElseGet(() -> scenarios.saveAndFlush(new Scenario(hubId, event.getName())));
-        conditions.deleteForScenario(scenario.id);
-        actions.deleteForScenario(scenario.id);
+        conditions.deleteForScenario(scenario.getId());
+        actions.deleteForScenario(scenario.getId());
         for (var condition : event.getConditions()) {
             Integer value = switch (condition.getValue()) {
                 case Boolean flag -> flag ? 1 : 0;
@@ -86,11 +86,11 @@ class HubEventProcessor {
                 default -> throw new IllegalArgumentException("Unsupported scenario condition value");
             };
             var stored = conditions.save(new Condition(condition.getType(), condition.getOperation(), value));
-            conditions.link(scenario.id, condition.getSensorId(), stored.id);
+            conditions.link(scenario.getId(), condition.getSensorId(), stored.getId());
         }
         for (var action : event.getActions()) {
             var stored = actions.save(new Action(action.getType(), action.getValue()));
-            actions.link(scenario.id, action.getSensorId(), stored.id);
+            actions.link(scenario.getId(), action.getSensorId(), stored.getId());
         }
     }
 

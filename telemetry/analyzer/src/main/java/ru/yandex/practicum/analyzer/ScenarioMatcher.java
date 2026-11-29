@@ -9,11 +9,11 @@ import ru.yandex.practicum.kafka.telemetry.event.SensorsSnapshotAvro;
 import ru.yandex.practicum.kafka.telemetry.event.SwitchSensorAvro;
 import ru.yandex.practicum.kafka.telemetry.event.TemperatureSensorAvro;
 
-final class ScenarioMatcher {
+public final class ScenarioMatcher {
     private ScenarioMatcher() {
     }
 
-    static boolean matches(SensorsSnapshotAvro snapshot, ConditionRepository.Entry condition) {
+    public static boolean matches(SensorsSnapshotAvro snapshot, ConditionRepository.Entry condition) {
         var state = snapshot.getSensorsState().get(condition.getSensorId());
         Integer expected = condition.getValue();
         if (state == null || expected == null) {

@@ -10,7 +10,7 @@ import ru.yandex.practicum.kafka.telemetry.event.SensorsSnapshotAvro;
 import ru.yandex.practicum.kafka.telemetry.serialization.AvroSerializer;
 
 @Component
-class SnapshotProcessor {
+public class SnapshotProcessor {
     private final HubRepository hubs;
     private final ScenarioRepository scenarios;
     private final ConditionRepository conditions;
@@ -20,7 +20,7 @@ class SnapshotProcessor {
     private final String groupId;
     private final AvroSerializer serializer = new AvroSerializer();
 
-    SnapshotProcessor(HubRepository hubs, ScenarioRepository scenarios, ConditionRepository conditions,
+    public SnapshotProcessor(HubRepository hubs, ScenarioRepository scenarios, ConditionRepository conditions,
                       ActionRepository actions, SnapshotOffsetRepository offsets, HubRouterClient router,
                       @Value("${analyzer.kafka.snapshots-group}") String groupId) {
         this.hubs = hubs;
@@ -32,12 +32,13 @@ class SnapshotProcessor {
         this.groupId = groupId;
     }
 
+    // Scenario metadata, conditions and actions are queried separately while hub events can update them.
     @Transactional(isolation = Isolation.REPEATABLE_READ)
     @KafkaListener(topics = "${analyzer.kafka.snapshots-topic}", groupId = "${analyzer.kafka.snapshots-group}",
             properties = "spring.deserializer.value.delegate.class=ru.yandex.practicum.analyzer.SensorsSnapshotDeserializer")
     public void process(ConsumerRecord<String, SensorsSnapshotAvro> record) {
         String streamKey = groupId + ":" + record.topic() + ":" + record.partition();
-        if (offsets.findById(streamKey).filter(saved -> saved.processedOffset >= record.offset()).isPresent()) {
+        if (offsets.findById(streamKey).filter(saved -> saved.getProcessedOffset() >= record.offset()).isPresent()) {
             return;
         }
 
@@ -45,16 +46,16 @@ class SnapshotProcessor {
         String hubId = snapshot.getHubId();
         hubs.ensureExists(hubId);
         for (var scenario : scenarios.findByHubIdOrderById(hubId)) {
-            var predicates = conditions.findEntries(scenario.id);
+            var predicates = conditions.findEntries(scenario.getId());
             if (!predicates.isEmpty() && predicates.stream().allMatch(condition -> ScenarioMatcher.matches(snapshot, condition))) {
-                for (var action : actions.findEntries(scenario.id)) {
-                    router.send(hubId, scenario.name, snapshot.getTimestamp(), action);
+                for (var action : actions.findEntries(scenario.getId())) {
+                    router.send(hubId, scenario.getName(), snapshot.getTimestamp(), action);
                 }
             }
         }
 
         var hub = hubs.findById(hubId).orElseThrow();
-        hub.snapshot = serializer.serialize(record.topic(), snapshot);
+        hub.setSnapshot(serializer.serialize(record.topic(), snapshot));
         offsets.save(new SnapshotOffset(streamKey, record.offset()));
     }
 }

@@ -6,16 +6,28 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "hubs")
-class Hub {
+public class Hub {
     @Id
-    String id;
-    byte[] snapshot;
+    private String id;
+    private byte[] snapshot;
 
     protected Hub() {
     }
 
-    Hub(String id, byte[] snapshot) {
+    public Hub(String id, byte[] snapshot) {
         this.id = id;
+        this.snapshot = snapshot;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public byte[] getSnapshot() {
+        return snapshot;
+    }
+
+    public void setSnapshot(byte[] snapshot) {
         this.snapshot = snapshot;
     }
 }
