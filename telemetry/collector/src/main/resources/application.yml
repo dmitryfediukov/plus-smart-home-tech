@@ -8,7 +8,7 @@ spring:
     producer:
       acks: all
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: ru.yandex.practicum.collector.AvroSerializer
+      value-serializer: ru.yandex.practicum.kafka.telemetry.serialization.AvroSerializer
       properties:
         max.block.ms: 5000
         delivery.timeout.ms: 20000
