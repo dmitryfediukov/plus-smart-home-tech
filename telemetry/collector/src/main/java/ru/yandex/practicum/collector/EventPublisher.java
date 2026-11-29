@@ -1,16 +1,23 @@
 package ru.yandex.practicum.collector;
 
+import com.google.protobuf.Timestamp;
 import org.apache.avro.specific.SpecificRecord;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+import ru.yandex.practicum.grpc.telemetry.event.DeviceActionProto;
+import ru.yandex.practicum.grpc.telemetry.event.HubEventProto;
+import ru.yandex.practicum.grpc.telemetry.event.ScenarioConditionProto;
+import ru.yandex.practicum.grpc.telemetry.event.SensorEventProto;
+import ru.yandex.practicum.kafka.telemetry.event.ActionTypeAvro;
 import ru.yandex.practicum.kafka.telemetry.event.ClimateSensorAvro;
+import ru.yandex.practicum.kafka.telemetry.event.ConditionOperationAvro;
+import ru.yandex.practicum.kafka.telemetry.event.ConditionTypeAvro;
 import ru.yandex.practicum.kafka.telemetry.event.DeviceActionAvro;
 import ru.yandex.practicum.kafka.telemetry.event.DeviceAddedEventAvro;
 import ru.yandex.practicum.kafka.telemetry.event.DeviceRemovedEventAvro;
+import ru.yandex.practicum.kafka.telemetry.event.DeviceTypeAvro;
 import ru.yandex.practicum.kafka.telemetry.event.HubEventAvro;
 import ru.yandex.practicum.kafka.telemetry.event.LightSensorAvro;
 import ru.yandex.practicum.kafka.telemetry.event.MotionSensorAvro;
@@ -22,7 +29,6 @@ import ru.yandex.practicum.kafka.telemetry.event.SwitchSensorAvro;
 import ru.yandex.practicum.kafka.telemetry.event.TemperatureSensorAvro;
 
 import java.time.Instant;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 @Service
@@ -39,50 +45,96 @@ public class EventPublisher {
         this.hubTopic = hubTopic;
     }
 
-    public CompletableFuture<Void> publish(SensorEvent event) {
-        Instant timestamp = Optional.ofNullable(event.timestamp()).orElseGet(Instant::now);
-        SpecificRecord payload = switch (event) {
-            case SensorEvent.Climate climate ->
-                    new ClimateSensorAvro(climate.temperatureC(), climate.humidity(), climate.co2Level());
-            case SensorEvent.Light light -> new LightSensorAvro(light.linkQuality(), light.luminosity());
-            case SensorEvent.Motion motion -> new MotionSensorAvro(motion.linkQuality(), motion.motion(), motion.voltage());
-            case SensorEvent.Switch toggle -> new SwitchSensorAvro(toggle.state());
-            case SensorEvent.Temperature temperature -> new TemperatureSensorAvro(
-                    temperature.id(), temperature.hubId(), timestamp, temperature.temperatureC(), temperature.temperatureF());
+    public CompletableFuture<Void> publish(SensorEventProto event) {
+        String id = requireText(event.getId(), "id");
+        String hubId = requireText(event.getHubId(), "hubId");
+        Instant timestamp = event.hasTimestamp() ? toInstant(event.getTimestamp()) : Instant.now();
+
+        SpecificRecord payload = switch (event.getPayloadCase()) {
+            case CLIMATE_SENSOR -> {
+                var climate = event.getClimateSensor();
+                yield new ClimateSensorAvro(climate.getTemperatureC(), climate.getHumidity(), climate.getCo2Level());
+            }
+            case LIGHT_SENSOR -> {
+                var light = event.getLightSensor();
+                yield new LightSensorAvro(light.getLinkQuality(), light.getLuminosity());
+            }
+            case MOTION_SENSOR -> {
+                var motion = event.getMotionSensor();
+                yield new MotionSensorAvro(motion.getLinkQuality(), motion.getMotion(), motion.getVoltage());
+            }
+            case SWITCH_SENSOR -> new SwitchSensorAvro(event.getSwitchSensor().getState());
+            case TEMPERATURE_SENSOR -> {
+                var temperature = event.getTemperatureSensor();
+                yield new TemperatureSensorAvro(id, hubId, timestamp,
+                        temperature.getTemperatureC(), temperature.getTemperatureF());
+            }
+            case PAYLOAD_NOT_SET -> throw new IllegalArgumentException("Sensor payload is required");
         };
-        return send(sensorTopic, event.hubId(), new SensorEventAvro(event.id(), event.hubId(), timestamp, payload));
+        return send(sensorTopic, hubId, new SensorEventAvro(id, hubId, timestamp, payload));
     }
 
-    public CompletableFuture<Void> publish(HubEvent event) {
-        Instant timestamp = Optional.ofNullable(event.timestamp()).orElseGet(Instant::now);
-        SpecificRecord payload = switch (event) {
-            case HubEvent.DeviceAdded added -> new DeviceAddedEventAvro(added.id(), added.deviceType());
-            case HubEvent.DeviceRemoved removed -> new DeviceRemovedEventAvro(removed.id());
-            case HubEvent.ScenarioAdded added -> new ScenarioAddedEventAvro(
-                    added.name(),
-                    added.conditions().stream().map(condition -> new ScenarioConditionAvro(
-                            condition.sensorId(), condition.type(), condition.operation(), condition.avroValue())).toList(),
-                    added.actions().stream().map(action -> new DeviceActionAvro(
-                            action.sensorId(), action.type(), action.value())).toList());
-            case HubEvent.ScenarioRemoved removed -> new ScenarioRemovedEventAvro(removed.name());
+    public CompletableFuture<Void> publish(HubEventProto event) {
+        String hubId = requireText(event.getHubId(), "hubId");
+        Instant timestamp = event.hasTimestamp() ? toInstant(event.getTimestamp()) : Instant.now();
+
+        SpecificRecord payload = switch (event.getPayloadCase()) {
+            case DEVICE_ADDED -> {
+                var added = event.getDeviceAdded();
+                yield new DeviceAddedEventAvro(requireText(added.getId(), "device id"),
+                        DeviceTypeAvro.valueOf(added.getType().name()));
+            }
+            case DEVICE_REMOVED -> new DeviceRemovedEventAvro(requireText(event.getDeviceRemoved().getId(), "device id"));
+            case SCENARIO_ADDED -> {
+                var added = event.getScenarioAdded();
+                yield new ScenarioAddedEventAvro(requireText(added.getName(), "scenario name"),
+                        added.getConditionList().stream().map(this::toAvro).toList(),
+                        added.getActionList().stream().map(this::toAvro).toList());
+            }
+            case SCENARIO_REMOVED -> new ScenarioRemovedEventAvro(
+                    requireText(event.getScenarioRemoved().getName(), "scenario name"));
+            case PAYLOAD_NOT_SET -> throw new IllegalArgumentException("Hub payload is required");
         };
-        return send(hubTopic, event.hubId(), new HubEventAvro(event.hubId(), timestamp, payload));
+        return send(hubTopic, hubId, new HubEventAvro(hubId, timestamp, payload));
+    }
+
+    private ScenarioConditionAvro toAvro(ScenarioConditionProto condition) {
+        Object value = switch (condition.getValueCase()) {
+            case BOOL_VALUE -> condition.getBoolValue();
+            case INT_VALUE -> condition.getIntValue();
+            case VALUE_NOT_SET -> null;
+        };
+        return new ScenarioConditionAvro(requireText(condition.getSensorId(), "condition sensor id"),
+                ConditionTypeAvro.valueOf(condition.getType().name()),
+                ConditionOperationAvro.valueOf(condition.getOperation().name()), value);
+    }
+
+    private DeviceActionAvro toAvro(DeviceActionProto action) {
+        return new DeviceActionAvro(requireText(action.getSensorId(), "action sensor id"),
+                ActionTypeAvro.valueOf(action.getType().name()), action.hasValue() ? action.getValue() : null);
     }
 
     private CompletableFuture<Void> send(String topic, String hubId, SpecificRecord event) {
         try {
-            return kafka.send(topic, hubId, event).handle((result, failure) -> {
-                if (failure != null) {
-                    throw unavailable(failure);
-                }
-                return null;
-            });
+            return kafka.send(topic, hubId, event).thenApply(result -> null);
         } catch (KafkaException | org.apache.kafka.common.KafkaException failure) {
-            throw unavailable(failure);
+            return CompletableFuture.failedFuture(failure);
         }
     }
 
-    private ResponseStatusException unavailable(Throwable failure) {
-        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Kafka publication failed", failure);
+    private static String requireText(String value, String field) {
+        if (value.isBlank()) {
+            throw new IllegalArgumentException(field + " is required");
+        }
+        return value;
+    }
+
+    private static Instant toInstant(Timestamp timestamp) {
+        long seconds = timestamp.getSeconds();
+        int nanos = timestamp.getNanos();
+        if (seconds < -62_135_596_800L || seconds > 253_402_300_799L || nanos < 0 || nanos > 999_999_999) {
+            throw new IllegalArgumentException("Timestamp is outside the Protobuf range");
+        }
+        return Instant.ofEpochSecond(seconds, nanos);
     }
 }
