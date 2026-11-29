@@ -1,19 +1,14 @@
-server:
-  port: ${SERVER_PORT:8080}
+grpc:
+  server:
+    port: ${GRPC_SERVER_PORT:59091}
 
 spring:
-  jackson:
-    deserialization:
-      accept-float-as-int: false
-      fail-on-numbers-for-enums: true
-    mapper:
-      allow-coercion-of-scalars: false
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
       acks: all
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: ru.yandex.practicum.collector.AvroSerializer
+      value-serializer: ru.yandex.practicum.kafka.telemetry.serialization.AvroSerializer
       properties:
         max.block.ms: 5000
         delivery.timeout.ms: 20000
