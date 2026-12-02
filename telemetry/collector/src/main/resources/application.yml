@@ -1,20 +1,13 @@
-grpc:
-  server:
-    port: ${GRPC_SERVER_PORT:59091}
-
 spring:
-  kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
-    producer:
-      acks: all
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: ru.yandex.practicum.kafka.telemetry.serialization.AvroSerializer
-      properties:
-        max.block.ms: 5000
-        delivery.timeout.ms: 20000
-        request.timeout.ms: 10000
-
-collector:
-  kafka:
-    sensor-topic: telemetry.sensors.v1
-    hub-topic: telemetry.hubs.v1
+  application:
+    name: collector
+  config:
+    import: configserver:${CONFIG_SERVER_URL:http://localhost:8888}
+  cloud:
+    config:
+      fail-fast: true
+      retry:
+        max-attempts: 6
+        initial-interval: 1000
+        multiplier: 1.1
+        max-interval: 2000
