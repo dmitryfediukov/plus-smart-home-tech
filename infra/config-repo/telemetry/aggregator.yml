@@ -27,3 +27,9 @@ aggregator:
     snapshots-topic: telemetry.snapshots.v1
     consumer:
       poll-timeout: 100ms
+
+eureka:
+  instance:
+    # Registration requires a positive port, but this Kafka worker has no inbound endpoint.
+    non-secure-port: 8080
+    non-secure-port-enabled: false

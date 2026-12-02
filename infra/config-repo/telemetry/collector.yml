@@ -17,3 +17,7 @@ collector:
   kafka:
     sensor-topic: telemetry.sensors.v1
     hub-topic: telemetry.hubs.v1
+
+eureka:
+  instance:
+    non-secure-port: ${grpc.server.port}

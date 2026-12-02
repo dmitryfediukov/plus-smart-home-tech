@@ -34,3 +34,9 @@ grpc:
       enable-keep-alive: true
       keep-alive-without-calls: true
       negotiation-type: plaintext
+
+eureka:
+  instance:
+    # Registration requires a positive port, but this Kafka worker has no inbound endpoint.
+    non-secure-port: 8080
+    non-secure-port-enabled: false
