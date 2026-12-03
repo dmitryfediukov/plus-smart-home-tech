@@ -33,7 +33,9 @@ spring:
                 retries: 2
                 statuses: [BAD_GATEWAY, SERVICE_UNAVAILABLE, GATEWAY_TIMEOUT]
                 series: []
-                exceptions: []
+                exceptions:
+                  - java.io.IOException
+                  - org.springframework.cloud.gateway.support.TimeoutException
                 methods: [GET]
                 backoff:
                   firstBackoff: 100ms
