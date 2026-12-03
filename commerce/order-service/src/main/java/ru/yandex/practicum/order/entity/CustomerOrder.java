@@ -24,7 +24,7 @@ public class CustomerOrder {
     @Column(nullable = false)
     private String customerEmail;
     @Column(nullable = false)
-    private String status = "CREATED";
+    private String status = "CONFIRMED";
     @Column(nullable = false)
     private BigDecimal totalPrice;
     @Column(nullable = false)
