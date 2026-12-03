@@ -1,5 +1,6 @@
 package ru.yandex.practicum.order.service;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -13,7 +14,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import ru.yandex.practicum.order.client.InventoryClient;
 import ru.yandex.practicum.order.client.InventoryClient.StockRequest;
 import ru.yandex.practicum.order.client.ProductClient;
+import ru.yandex.practicum.order.exception.InventoryServiceUnavailableException;
 import ru.yandex.practicum.order.exception.OrderProcessingException;
+import ru.yandex.practicum.order.exception.ProductServiceUnavailableException;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,21 +51,42 @@ public class OrderService {
         }
 
         var catalog = new HashMap<Long, ProductClient.Product>();
-        quantities.keySet().forEach(id -> catalog.put(id, findActiveProduct(id)));
+        String statusDetails = null;
+        for (Long id : quantities.keySet()) {
+            try {
+                catalog.put(id, findActiveProduct(id));
+            } catch (ProductServiceUnavailableException failure) {
+                statusDetails = "Требуется ручная проверка: данные каталога получены не полностью";
+            }
+        }
         var items = request.items().stream().map(item -> {
             var product = catalog.get(item.productId());
+            if (product == null) {
+                return new OrderItem(item.productId(), "Товар #" + item.productId() + " (ожидает проверки)",
+                        item.quantity(), BigDecimal.ZERO);
+            }
             return new OrderItem(item.productId(), product.name(), item.quantity(), product.price());
         }).toList();
 
         var reserved = new ArrayList<StockRequest>();
         try {
-            for (var entry : quantities.entrySet()) {
-                var stock = new StockRequest(entry.getKey(), entry.getValue());
-                reserve(stock);
-                reserved.add(stock);
+            if (statusDetails == null) {
+                try {
+                    for (var entry : quantities.entrySet()) {
+                        var stock = new StockRequest(entry.getKey(), entry.getValue());
+                        reserve(stock);
+                        reserved.add(stock);
+                    }
+                } catch (InventoryServiceUnavailableException failure) {
+                    compensate(reserved, failure);
+                    reserved.clear();
+                    statusDetails = "Требуется ручная проверка: склад не подтвердил резервирование";
+                }
             }
-            return transaction.execute(status -> toDto(repository.save(
-                    new CustomerOrder(request.customerName(), request.customerEmail(), items))));
+            String orderStatus = statusDetails == null ? "CONFIRMED" : "PENDING_CONFIRMATION";
+            var order = new CustomerOrder(request.customerName(), request.customerEmail(), items,
+                    orderStatus, statusDetails);
+            return transaction.execute(status -> toDto(repository.save(order)));
         } catch (RuntimeException failure) {
             compensate(reserved, failure);
             throw failure;
@@ -134,6 +158,6 @@ public class OrderService {
         var items = order.getItems().stream().map(item -> new OrderItemDto(item.getId(), item.getProductId(),
                 item.getProductName(), item.getQuantity(), item.getPrice())).toList();
         return new OrderDto(order.getId(), order.getCustomerName(), order.getCustomerEmail(),
-                order.getStatus(), order.getTotalPrice(), null, order.getCreatedAt(), items);
+                order.getStatus(), order.getTotalPrice(), order.getStatusDetails(), order.getCreatedAt(), items);
     }
 }
