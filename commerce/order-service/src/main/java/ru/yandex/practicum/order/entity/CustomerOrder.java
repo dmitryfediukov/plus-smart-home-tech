@@ -24,7 +24,8 @@ public class CustomerOrder {
     @Column(nullable = false)
     private String customerEmail;
     @Column(nullable = false)
-    private String status = "CREATED";
+    private String status;
+    private String statusDetails;
     @Column(nullable = false)
     private BigDecimal totalPrice;
     @Column(nullable = false)
@@ -35,9 +36,12 @@ public class CustomerOrder {
     @OrderBy("id")
     private List<OrderItem> items = new ArrayList<>();
 
-    public CustomerOrder(String customerName, String customerEmail, List<OrderItem> items) {
+    public CustomerOrder(String customerName, String customerEmail, List<OrderItem> items,
+                         String status, String statusDetails) {
         this.customerName = customerName;
         this.customerEmail = customerEmail;
+        this.status = status;
+        this.statusDetails = statusDetails;
         this.items.addAll(items);
         this.totalPrice = items.stream().map(OrderItem::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
